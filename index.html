@@ -133,7 +133,7 @@
 <div class="step-actions"><button type="button" id="prev">Atrás</button><button id="next" type="submit">Continuar</button></div></form>
 <section id="result" hidden>
 <div class="eyebrow"><em></em>RESUMEN</div>
-<h3 tabindex="-1">Tu solicitud está lista.</h3><p>Revisá tus respuestas y enviá la solicitud a growthmarketinghn@gmail.com.</p><pre id="brief"></pre><form id="quote-delivery" method="post" action="https://formsubmit.co/growthmarketinghn@gmail.com" target="_blank" rel="noopener" referrerpolicy="origin"><input type="hidden" name="_subject" value="Nueva solicitud de cotización · Growth Marketing HN"><input type="hidden" name="Solicitud" id="quote-message"><small>FormSubmit procesa el envío en otra pestaña. También podés contactarnos por WhatsApp.</small><button class="pill primary" type="submit">Enviar cotización por correo</button></form><a class="pill" id="wa" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a><button class="pill" id="copy">Copiar</button><button type="button" id="edit">Editar respuestas</button><p id="status" role="status"></p>
+<h3 tabindex="-1">Tu solicitud está lista.</h3><p>Revisá tus respuestas y enviá tu solicitud a nuestro equipo.</p><pre id="brief"></pre><form id="quote-delivery" method="post"><small>Al enviar, autorizás a Growth Marketing HN a utilizar tus datos para contactarte sobre esta solicitud.</small><div id="quote-captcha" style="margin:12px 0;max-width:100%"></div><button class="pill primary" type="submit" disabled>Enviar solicitud de cotización</button><p id="quote-feedback" role="status" aria-live="polite"></p></form><div id="quote-confirmation" hidden role="status" style="padding:16px;margin:12px 0;border:1px solid #a89acb;border-radius:12px"><strong>¡Cotización enviada!</strong><p>En breve nos pondremos en contacto contigo.</p></div><a class="pill" id="wa" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a><button class="pill" id="copy">Copiar</button><button type="button" id="edit">Editar respuestas</button><p id="status" role="status"></p>
 </section></div></div>
 </section>
 </main>
@@ -152,4 +152,49 @@
 <h3>Contacto</h3><p>Honduras</p><div class="footer-contacts"><a href="https://wa.me/50489476991" target="_blank" rel="noopener noreferrer">WhatsApp +504 8947-6991</a><a href="mailto:growthmarketinghn@gmail.com">growthmarketinghn@gmail.com</a></div><a class="contact-link" href="#proyecto">Cotizar mi proyecto ↗</a></div></div>
 <div class="footer-base"><span>© 2026 Growth Marketing HN</span><a href="#contenido">Volver arriba ↑</a></div></div>
 </footer><a class="float-wa" aria-label="Escribir a Growth por WhatsApp" title="Escribir a Growth por WhatsApp" href="https://wa.me/50489476991?text=Hola%2C%20quisiera%20consultar%20sobre%20Growth%20Marketing%20HN." target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.7a9 9 0 0 1-13.3 8L3 21l1.3-4.6A9 9 0 1 1 21 11.7Z"/><path d="M8 7c-2 2 3 9 8 9l1-2-3-1-1 1c-2-1-3-2-4-4l1-1-1-2Z"/></svg></a>
-</body></html>
+<script>
+(() => {
+ const delivery = document.getElementById('quote-delivery');
+ const form = document.getElementById('quote');
+ const result = document.getElementById('result');
+ const edit = document.getElementById('edit');
+ const button = delivery.querySelector('button');
+ const feedback = document.getElementById('quote-feedback');
+ let widget, token = '', busy = false, sent = false, requestId, fingerprint;
+ const refresh = () => { button.disabled = busy || sent || !token; };
+ function mount() {
+   if (widget !== undefined || !window.turnstile || result.hidden || sent) return;
+   widget = turnstile.render('#quote-captcha', {
+     sitekey: '0x4AAAAAAGVJyNvmuIimlFqD', action: 'submit_quote', size: 'flexible',
+     callback: t => { token = t; feedback.textContent = ''; refresh(); },
+     'expired-callback': () => { token = ''; refresh(); },
+     'error-callback': () => { token = ''; feedback.textContent = 'No se pudo verificar la seguridad. Reintentá o recargá la página.'; refresh(); }
+   });
+ }
+ new MutationObserver(mount).observe(result,{attributes:true,attributeFilter:['hidden']});
+ window.growthQuoteCaptchaReady = mount;
+ edit.addEventListener('click', () => { if (!busy && !sent) { token = ''; if(widget !== undefined) turnstile.reset(widget); refresh(); } });
+ delivery.addEventListener('submit', async e => {
+   e.preventDefault(); if (busy || sent || !token) return;
+   const d = new FormData(form);
+   const text = k => String(d.get(k) || '').trim();
+   const payload = { servicios:d.getAll('areas'), objetivo:text('objetivo'), negocio:text('negocio'), ciudad:text('ciudad') || 'No especificada', plazo:text('plazo'), nombre:text('nombre'), telefono:'+504'+text('telefono'), origen:'web' };
+   const key = JSON.stringify(payload);
+   if (key !== fingerprint) { requestId = crypto.randomUUID(); fingerprint = key; }
+   busy = true; edit.disabled = true; refresh(); button.textContent = 'Enviando…'; feedback.textContent = 'Guardando tu solicitud…';
+   try {
+     const response = await fetch('https://cdrkuaxfhwiodmrahzla.supabase.co/functions/v1/submit-quote', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,solicitud_id:requestId,turnstile_token:token}),signal:AbortSignal.timeout(25000)});
+     const data = await response.json();
+     if (!response.ok || data.success !== true || typeof data.codigo !== 'string') throw new Error(data.error || 'No se pudo confirmar el envío.');
+     sent = true;
+     const confirmation = document.getElementById('quote-confirmation');
+     for (const child of result.children) {
+       if (child !== confirmation) child.style.setProperty('display', 'none', 'important');
+     }
+     confirmation.hidden = false;
+     document.getElementById('quote-confirmation').scrollIntoView({block:'nearest'});
+   } catch (err) { feedback.textContent = (err instanceof Error ? err.message : 'Error de conexión.') + ' Tus respuestas se conservan. Verificá e intentá nuevamente.'; }
+   finally { busy = false; token = ''; button.textContent = 'Enviar solicitud de cotización'; if(!sent) { edit.disabled = false; if(widget !== undefined) turnstile.reset(widget); } refresh(); }
+ });
+})();
+</script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=growthQuoteCaptchaReady&amp;render=explicit" async defer></script></body></html>
