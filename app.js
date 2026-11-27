@@ -112,7 +112,6 @@ function initializeQuote(form) {
     ];
     const brief = lines.filter(Boolean).join('\n');
     select('#brief').textContent = brief;
-    select('#quote-message').value = brief;
     select('#wa').href = 'https://wa.me/50489476991?text=' + encodeURIComponent(brief);
     select('#status').textContent = '';
     form.hidden = true;
