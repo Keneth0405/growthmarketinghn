@@ -112,24 +112,10 @@ function initializeQuote(form) {
     ];
     const brief = lines.filter(Boolean).join('\n');
     select('#brief').textContent = brief;
-    select('#wa').href = 'https://wa.me/50489476991?text=' + encodeURIComponent(brief);
     select('#status').textContent = '';
     form.hidden = true;
     result.hidden = false;
     result.querySelector('h3').focus();
-  };
-  select('#copy').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(select('#brief').textContent);
-      select('#status').textContent = 'Resumen copiado.';
-    } catch {
-      const range = document.createRange();
-      range.selectNodeContents(select('#brief'));
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      select('#status').textContent = 'Texto seleccionado. Usá la opción Copiar de tu dispositivo.';
-    }
   };
   const requested = new URLSearchParams(location.search).get('area');
   for (const checkbox of form.querySelectorAll('[name="areas"]')) {
